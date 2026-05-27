@@ -860,10 +860,13 @@ static void drv_vss_uninit(struct priv *p)
 {
     p->vs_script_api = NULL;
 
-    if (p->vs_script_lib) {
-        dlclose(p->vs_script_lib);
-        p->vs_script_lib = NULL;
-    }
+    // Do NOT dlclose(p->vs_script_lib): unloading libvsscript finalizes the
+    // embedded CPython interpreter, and VapourSynth's Cython module cannot be
+    // re-initialized in the same process (esp. on Python 3.14). Without this,
+    // the next playlist entry fails with "Failed to initialize the VapourSynth
+    // Python module for VSScript use". Leak the handle so Python stays resident;
+    // createScript()/freeScript() then cycle fine across files.
+    p->vs_script_lib = NULL;
 }
 
 static int drv_vss_load_core(struct priv *p)
